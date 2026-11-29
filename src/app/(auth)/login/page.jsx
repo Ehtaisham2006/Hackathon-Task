@@ -7,14 +7,22 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { auth, db } from "@/lib/firebase";
+import { showErrorAlert, showSuccessAlert } from "@/lib/alerts";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [form, setForm] = useState({
+    email: "",
+    password: "",
+  });
+
+  const handleChange = (e) => {
+    setError("");
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -22,17 +30,35 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const snap = await getDoc(doc(db, "users", cred.user.uid));
-      const role = snap.exists() ? snap.data().role : null;
+      const cred = await signInWithEmailAndPassword(
+        auth,
+        form.email.trim(),
+        form.password
+      );
+      const uid = cred.user.uid;
+      const snap = await getDoc(doc(db, "users", uid));
 
-      if (role === "admin" || role === "hr" || role === "employee") {
-        router.push(`/${role}`);
-      } else {
-        setError("Role not assigned to this account.");
+      if (!snap.exists()) {
+        const msg = "User profile not found in database.";
+        setError(msg);
+        await showErrorAlert("Login Error", msg);
+        setLoading(false);
+        return;
       }
+
+      const userData = snap.data();
+      const role = userData.role || "employee";
+      const displayName = userData.name || cred.user.email;
+
+      await showSuccessAlert(
+        "Welcome Back",
+        `Signed in as ${displayName} (${role.toUpperCase()}).`
+      );
+      router.push(`/${role}`);
     } catch (err) {
-      setError(err.message || "Invalid email or password.");
+      const msg = err.message || "Invalid email or password.";
+      setError(msg);
+      await showErrorAlert("Login Failed", msg);
     } finally {
       setLoading(false);
     }
@@ -42,11 +68,11 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#F5F1EA] text-[#11221A] px-4 py-8">
       <div className="w-full max-w-md rounded-3xl bg-[#FFFDF9] border border-[#DFD7CA] p-8 shadow-sm">
         <span className="inline-block text-xs font-extrabold uppercase px-3 py-1 rounded-full bg-[#E6F0EB] text-[#1B4332] mb-3">
-          HCM Lite Portal
+          Workspace Sign In
         </span>
-        <h1 className="text-2xl font-extrabold text-[#11221A]">Sign In</h1>
+        <h1 className="text-2xl font-extrabold text-[#11221A]">Welcome Back</h1>
         <p className="text-sm font-medium text-[#526059] mt-1 mb-6">
-          Sign in with your account credentials.
+          Sign in to access your role-based dashboard.
         </p>
 
         {error && (
@@ -58,14 +84,15 @@ export default function LoginPage() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-sm font-bold text-[#11221A] mb-1">
-              Email
+              Work Email
             </label>
             <input
               type="email"
+              name="email"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email here.."
+              value={form.email}
+              onChange={handleChange}
+              placeholder="user@company.com"
               className="w-full rounded-xl border border-[#CFC6B8] bg-[#FAF7F2] px-4 py-2.5 text-sm font-semibold text-[#11221A] placeholder:text-[#6E7C74] outline-none focus:border-[#1B4332]"
             />
           </div>
@@ -77,10 +104,11 @@ export default function LoginPage() {
             <div className="relative">
               <input
                 type={showPass ? "text" : "password"}
+                name="password"
                 required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
+                value={form.password}
+                onChange={handleChange}
+                placeholder="Enter your password"
                 className="w-full rounded-xl border border-[#CFC6B8] bg-[#FAF7F2] px-4 py-2.5 pr-10 text-sm font-semibold text-[#11221A] placeholder:text-[#6E7C74] outline-none focus:border-[#1B4332]"
               />
               <button
@@ -103,9 +131,9 @@ export default function LoginPage() {
         </form>
 
         <p className="text-center text-sm font-medium text-[#526059] mt-5">
-          Don&apos;t have an account?{" "}
+          Need an account?{" "}
           <Link href="/signup" className="font-bold text-[#11221A] underline">
-            Sign Up
+            Create Account
           </Link>
         </p>
       </div>

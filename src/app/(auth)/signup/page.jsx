@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { auth, db } from "@/lib/firebase";
+import { showErrorAlert, showSuccessAlert } from "@/lib/alerts";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -44,12 +45,15 @@ export default function SignupPage() {
         const q = query(collection(db, "users"), where("role", "==", form.role));
         const snap = await getDocs(q);
         if (!snap.empty) {
-          setError(`A ${form.role.toUpperCase()} account already exists.`);
+          const msg = `A ${form.role.toUpperCase()} account already exists.`;
+          setError(msg);
+          await showErrorAlert("Role Unavailable", msg);
           setLoading(false);
           return;
         }
       }
 
+      const cleanName = form.name.trim();
       const cred = await createUserWithEmailAndPassword(
         auth,
         form.email.trim(),
@@ -58,16 +62,22 @@ export default function SignupPage() {
       const uid = cred.user.uid;
 
       await setDoc(doc(db, "users", uid), {
-        name: form.name.trim(),
+        name: cleanName,
         email: form.email.trim(),
         companyName: form.companyName.trim(),
         role: form.role,
         createdAt: serverTimestamp(),
       });
 
+      await showSuccessAlert(
+        "Account Created",
+        `Welcome ${cleanName}! Redirecting to ${form.role.toUpperCase()} workspace.`
+      );
       router.push(`/${form.role}`);
     } catch (err) {
-      setError(err.message || "Failed to create account.");
+      const msg = err.message || "Failed to create account.";
+      setError(msg);
+      await showErrorAlert("Signup Failed", msg);
     } finally {
       setLoading(false);
     }
@@ -155,7 +165,7 @@ export default function SignupPage() {
               required
               value={form.email}
               onChange={handleChange}
-              placeholder="Enter email here"
+              placeholder="user@company.com"
               className="w-full rounded-xl border border-[#CFC6B8] bg-[#FAF7F2] px-4 py-2.5 text-sm font-semibold text-[#11221A] placeholder:text-[#6E7C74] outline-none focus:border-[#1B4332]"
             />
           </div>
