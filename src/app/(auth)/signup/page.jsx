@@ -4,7 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from "firebase/firestore";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { auth, db } from "@/lib/firebase";
 
@@ -22,6 +30,7 @@ export default function SignupPage() {
   });
 
   const handleChange = (e) => {
+    setError("");
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
@@ -31,6 +40,16 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
+      if (form.role === "admin" || form.role === "hr") {
+        const q = query(collection(db, "users"), where("role", "==", form.role));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          setError(`A ${form.role.toUpperCase()} account already exists.`);
+          setLoading(false);
+          return;
+        }
+      }
+
       const cred = await createUserWithEmailAndPassword(
         auth,
         form.email.trim(),

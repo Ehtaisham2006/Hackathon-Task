@@ -5,7 +5,9 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import DashboardShell from "@/components/DashboardShell";
 import RoleWelcomeCard from "@/components/RoleWelcomeCard";
 
-const employeeNav = [{ label: "Employee Dashboard", href: "/employee", icon: FiHome }];
+const employeeNav = [
+  { label: "Employee Dashboard", href: "/employee", icon: FiHome },
+];
 
 export default function EmployeePage() {
   return (
@@ -15,11 +17,13 @@ export default function EmployeePage() {
         roleLabel="Employee"
         navItems={employeeNav}
       >
-        <RoleWelcomeCard
-          badge="Employee Role"
-          title="Welcome, Employee"
-          description="You are logged in as Employee. Your role-based dashboard is active."
-        />
+        <div className="space-y-6">
+          <RoleWelcomeCard
+            badge="Employee Role"
+            title="Welcome — Employee Portal"
+            description="Your personal workspace for self-service actions and updates."
+          />
+        </div>
       </DashboardShell>
     </ProtectedRoute>
   );
