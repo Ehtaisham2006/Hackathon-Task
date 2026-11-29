@@ -155,7 +155,7 @@ export default function SignupPage() {
               required
               value={form.email}
               onChange={handleChange}
-              placeholder="user@company.com"
+              placeholder="Enter email here"
               className="w-full rounded-xl border border-[#CFC6B8] bg-[#FAF7F2] px-4 py-2.5 text-sm font-semibold text-[#11221A] placeholder:text-[#6E7C74] outline-none focus:border-[#1B4332]"
             />
           </div>
