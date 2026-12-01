@@ -1,68 +1,95 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { signOut } from "firebase/auth";
 import { FiLogOut } from "react-icons/fi";
-import { useAuth } from "@/context/AuthContext";
+import { auth } from "@/lib/firebase";
 
-export default function DashboardShell({ title, roleLabel, navItems, children }) {
-  const { user, logout } = useAuth();
-  const pathname = usePathname();
+export default function DashboardShell({
+  portalTitle,
+  userName = "User",
+  activeTab,
+  onSelectTab,
+  navItems = [],
+  children,
+}) {
   const router = useRouter();
 
   const handleLogout = async () => {
-    await logout();
-    router.replace("/login");
+    try {
+      await signOut(auth);
+    } finally {
+      router.push("/login");
+    }
   };
 
-  return (
-    <div className="min-h-screen flex bg-[#F5F1EA] text-[#14261E]">
-      <aside className="w-64 bg-[#FFFDF9] border-r border-[#DFD7CA] p-5 flex flex-col justify-between">
-        <div>
-          <span className="text-xs font-extrabold uppercase tracking-widest text-[#1B4332] bg-[#E6F0EB] px-3 py-1 rounded-full">
-            {roleLabel}
-          </span>
-          <h2 className="text-xl font-extrabold mt-3 text-[#11221A]">HCM Lite</h2>
-          <p className="text-xs font-medium text-[#526059] truncate mt-0.5">
-            {user?.email}
-          </p>
+  const currentLabel =
+    navItems.find((item) => item.key === activeTab)?.label || "Dashboard";
 
-          <nav className="mt-6 space-y-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition ${
-                    active
-                      ? "bg-[#1B4332] text-white"
-                      : "text-[#2E3D35] hover:bg-[#EFEAE0]"
-                  }`}
-                >
-                  <Icon size={17} />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+  return (
+    <div className="min-h-screen w-full bg-[#F5F1EA] text-[#11221A] flex">
+      {/* Full-height Sticky Sidebar */}
+      <aside className="hidden md:flex md:w-64 shrink-0 flex-col justify-between h-screen sticky top-0 bg-[#FFFDF9] border-r border-[#DFD7CA] p-4">
+        <div>
+          <div className="px-2 pb-3 mb-3 border-b border-[#EDE6DA]">
+            <p className="text-[11px] font-extrabold uppercase text-[#1B4332]">
+              HCM Lite
+            </p>
+            <h2 className="text-base font-extrabold">{portalTitle}</h2>
+          </div>
+
+          <nav className="space-y-1">
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => onSelectTab(item.key)}
+                className={`w-full rounded-xl px-3 py-2 text-sm font-bold text-left transition cursor-pointer ${
+                  activeTab === item.key
+                    ? "bg-[#1B4332] text-white"
+                    : "text-[#3D4C45] hover:bg-[#FAF7F2]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </nav>
         </div>
 
         <button
           type="button"
           onClick={handleLogout}
-          className="flex items-center justify-center gap-2 w-full rounded-xl border border-[#D8D0C5] bg-[#FAF7F2] hover:bg-[#FCE8E6] hover:text-[#9B1C1C] hover:border-[#F5C2BD] py-2.5 text-sm font-bold transition cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#DFD7CA] bg-[#FAF7F2] hover:bg-[#1B4332] hover:text-white font-bold py-2 text-sm transition cursor-pointer"
         >
-          <FiLogOut size={16} />
-          <span>Sign Out</span>
+          <FiLogOut size={15} />
+          <span>Logout</span>
         </button>
       </aside>
 
-      <main className="flex-1 p-8">
-        <h1 className="text-3xl font-extrabold text-[#11221A] mb-6">{title}</h1>
-        {children}
-      </main>
+      {/* Right Column: Sticky Topbar + Scrollable Body */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 h-14 bg-[#FFFDF9] border-b border-[#DFD7CA] px-4 sm:px-6 flex items-center justify-between">
+          <p className="text-sm font-extrabold text-[#1B4332] truncate">
+            {portalTitle} — {currentLabel}
+          </p>
+
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-bold">{userName}</span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#1B4332] text-white font-bold px-3 py-1.5 text-xs cursor-pointer"
+            >
+              <FiLogOut size={13} />
+              <span>Logout</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 sm:px-6 py-6 max-w-6xl w-full mx-auto">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

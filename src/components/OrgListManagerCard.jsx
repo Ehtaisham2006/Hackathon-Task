@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
+import { db } from "@/lib/firebase";
+import { showErrorAlert } from "@/lib/alerts";
 
 export default function OrgListManagerCard({
+  fieldKey,
   title,
   subtitle,
   placeholder,
@@ -12,24 +16,73 @@ export default function OrgListManagerCard({
 }) {
   const [items, setItems] = useState(initialItems);
   const [inputVal, setInputVal] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const handleAdd = (e) => {
+  useEffect(() => {
+    const loadList = async () => {
+      if (!fieldKey) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, "organization", "config"));
+        if (snap.exists() && Array.isArray(snap.data()[fieldKey])) {
+          setItems(snap.data()[fieldKey]);
+        }
+      } catch (err) {
+        console.error(`Failed to load ${fieldKey}:`, err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadList();
+  }, [fieldKey]);
+
+  const syncToFirestore = async (nextItems) => {
+    if (!fieldKey) return;
+    try {
+      await setDoc(
+        doc(db, "organization", "config"),
+        {
+          [fieldKey]: nextItems,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      await showErrorAlert(
+        "Update Failed",
+        err.message || `Could not update ${title}.`
+      );
+    }
+  };
+
+  const handleAdd = async (e) => {
     e.preventDefault();
     const clean = inputVal.trim();
     if (!clean || readOnly) return;
-    setItems([...items, clean]);
+
+    const nextItems = [...items, clean];
+    setItems(nextItems);
     setInputVal("");
+    await syncToFirestore(nextItems);
   };
 
-  const handleRemove = (indexToRemove) => {
+  const handleRemove = async (indexToRemove) => {
     if (readOnly) return;
-    setItems(items.filter((_, idx) => idx !== indexToRemove));
+
+    const nextItems = items.filter((_, idx) => idx !== indexToRemove);
+    setItems(nextItems);
+    await syncToFirestore(nextItems);
   };
 
   return (
     <div className="rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] p-6 shadow-sm text-[#11221A]">
       <h3 className="text-lg font-extrabold">{title}</h3>
-      <p className="text-sm font-medium text-[#526059] mt-0.5 mb-4">{subtitle}</p>
+      <p className="text-sm font-medium text-[#526059] mt-0.5 mb-4">
+        {subtitle}
+      </p>
 
       {!readOnly && (
         <form onSubmit={handleAdd} className="flex gap-2 mb-4">
@@ -50,7 +103,9 @@ export default function OrgListManagerCard({
         </form>
       )}
 
-      {items.length === 0 ? (
+      {loading ? (
+        <p className="text-sm font-medium text-[#526059]">Loading...</p>
+      ) : items.length === 0 ? (
         <p className="text-sm font-medium text-[#526059]">No items added yet.</p>
       ) : (
         <ul className="space-y-2">
