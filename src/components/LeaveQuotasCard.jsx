@@ -74,7 +74,7 @@ export default function LeaveQuotasCard({ readOnly = false }) {
   ];
 
   return (
-    <div className="rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] p-6 shadow-sm text-[#11221A]">
+    <div className="rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] p-6 shadow-sm text-[#11221A] animate-fade-up">
       <div className="flex items-center gap-2 mb-1">
         <FiCalendar className="text-[#1B4332]" size={20} />
         <h3 className="text-lg font-extrabold">

@@ -13,9 +13,11 @@ export default function OrgListManagerCard({
   placeholder,
   initialItems = [],
   readOnly = false,
+  isHolidayList = false,
 }) {
   const [items, setItems] = useState(initialItems);
   const [inputVal, setInputVal] = useState("");
+  const [holidayDate, setHolidayDate] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -63,9 +65,11 @@ export default function OrgListManagerCard({
     const clean = inputVal.trim();
     if (!clean || readOnly) return;
 
-    const nextItems = [...items, clean];
+    const newItem = isHolidayList && holidayDate ? `${holidayDate} - ${clean}` : clean;
+    const nextItems = [...items, newItem];
     setItems(nextItems);
     setInputVal("");
+    setHolidayDate("");
     await syncToFirestore(nextItems);
   };
 
@@ -78,20 +82,29 @@ export default function OrgListManagerCard({
   };
 
   return (
-    <div className="rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] p-6 shadow-sm text-[#11221A]">
+    <div className="rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] p-6 shadow-sm text-[#11221A] animate-fade-up">
       <h3 className="text-lg font-extrabold">{title}</h3>
       <p className="text-sm font-medium text-[#526059] mt-0.5 mb-4">
         {subtitle}
       </p>
 
       {!readOnly && (
-        <form onSubmit={handleAdd} className="flex gap-2 mb-4">
+        <form onSubmit={handleAdd} className="flex flex-wrap gap-2 mb-4">
+          {isHolidayList && (
+            <input
+              type="date"
+              required
+              value={holidayDate}
+              onChange={(e) => setHolidayDate(e.target.value)}
+              className="rounded-xl border border-[#CFC6B8] bg-[#FAF7F2] px-3 py-2 text-sm font-semibold outline-none focus:border-[#1B4332]"
+            />
+          )}
           <input
             type="text"
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             placeholder={placeholder}
-            className="flex-1 rounded-xl border border-[#CFC6B8] bg-[#FAF7F2] px-3.5 py-2 text-sm font-semibold placeholder:text-[#6E7C74] outline-none focus:border-[#1B4332]"
+            className="flex-1 min-w-[160px] rounded-xl border border-[#CFC6B8] bg-[#FAF7F2] px-3.5 py-2 text-sm font-semibold placeholder:text-[#6E7C74] outline-none focus:border-[#1B4332]"
           />
           <button
             type="submit"
@@ -114,7 +127,7 @@ export default function OrgListManagerCard({
               key={`${item}-${idx}`}
               className="flex items-center justify-between rounded-xl bg-[#FAF7F2] border border-[#E6DFD3] px-3.5 py-2 text-sm font-semibold"
             >
-              <span>{item}</span>
+              <span>{typeof item === "string" ? item : `${item.date} - ${item.name}`}</span>
               {!readOnly && (
                 <button
                   type="button"

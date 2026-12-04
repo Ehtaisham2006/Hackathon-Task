@@ -1,168 +1,183 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import { FiLogOut } from "react-icons/fi";
-import { auth, db } from "@/lib/firebase";
-import RoleSidebar from "@/components/RoleSidebar";
-import RoleWelcomeCard from "@/components/RoleWelcomeCard";
+import { FiClock, FiGrid, FiSettings, FiShield, FiUser, FiUsers } from "react-icons/fi";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/context/AuthContext";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import DashboardShell from "@/components/DashboardShell";
+import AdminOverviewDashboard from "@/components/AdminOverviewDashboard";
 import OrgSettingsCard from "@/components/OrgSettingsCard";
 import OrgListManagerCard from "@/components/OrgListManagerCard";
 import LeaveQuotasCard from "@/components/LeaveQuotasCard";
 import EmployeeDirectoryCard from "@/components/EmployeeDirectoryCard";
+import UserAccessCard from "@/components/UserAccessCard";
+import ChangePasswordCard from "@/components/ChangePasswordCard";
+import AttendanceBoardCard from "@/components/AttendanceBoardCard";
+import AttendanceCorrectionsCard from "@/components/AttendanceCorrectionsCard";
 
 export default function AdminDashboardPage() {
-  const router = useRouter();
-  const [activeTab, setActiveTab] = useState("org");
-  const [adminName, setAdminName] = useState("Admin");
-
-  const navItems = [
-    { key: "org", label: "Organization Setup" },
-    { key: "directory", label: "Employee Directory" },
-    { key: "overview", label: "Dashboard Overview" },
-  ];
+  const { userProfile, refreshProfile } = useAuth();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [companyName, setCompanyName] = useState("HCM Lite");
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      if (!user) return;
+    const loadCompany = async () => {
       try {
-        const snap = await getDoc(doc(db, "users", user.uid));
-        if (snap.exists() && snap.data().name) {
-          setAdminName(snap.data().name);
+        const snap = await getDoc(doc(db, "organization", "config"));
+        if (snap.exists() && snap.data().rules?.companyName) {
+          setCompanyName(snap.data().rules.companyName);
         }
       } catch (err) {
-        console.error("Failed to load admin profile:", err);
+        console.error("Failed to load company name:", err);
       }
-    });
-
-    return () => unsub();
+    };
+    loadCompany();
   }, []);
 
-  const handleLogout = async () => {
-    try {
-      await signOut(auth);
-    } finally {
-      router.push("/login");
-    }
-  };
+  const navItems = [
+    { key: "overview", label: "Dashboard", icon: <FiGrid size={17} /> },
+    { key: "org", label: "Organization Setup", icon: <FiSettings size={17} /> },
+    { key: "access", label: "Users & Access", icon: <FiShield size={17} /> },
+    { key: "directory", label: "Employee Directory", icon: <FiUsers size={17} /> },
+    { key: "attendance", label: "Attendance Board", icon: <FiClock size={17} /> },
+    { key: "profile", label: "My Account", icon: <FiUser size={17} /> },
+  ];
 
   return (
-    <div className="flex flex-col md:flex-row gap-6">
-      <RoleSidebar
+    <ProtectedRoute allowedRole="admin">
+      <DashboardShell
         portalTitle="Admin Portal"
+        companyName={companyName}
+        userName={userProfile?.name || "Admin"}
+        userRole="Admin"
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        items={navItems}
-      />
+        navItems={navItems}
+      >
+        <div className="space-y-6">
+          {activeTab === "overview" && (
+            <AdminOverviewDashboard
+              userProfile={userProfile}
+              onSelectTab={setActiveTab}
+            />
+          )}
 
-      <div className="flex-1 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] px-5 py-3.5 shadow-sm">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-[#526059]">
-            Workspace:{" "}
-            <span className="text-[#1B4332]">
-              {activeTab === "org"
-                ? "Organization Setup"
-                : activeTab === "directory"
-                ? "Employee Directory"
-                : "Dashboard Overview"}
-            </span>
-          </div>
+          {activeTab === "org" && (
+            <div className="space-y-6 animate-fade-up">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-xl bg-[#E6F0EB] text-[#1B4332] flex items-center justify-center">
+                    <FiSettings size={19} />
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-[#11221A]">
+                    Organization Setup &amp; Policies
+                  </h2>
+                </div>
+                <p className="text-xs sm:text-sm font-medium text-[#526059] mt-1">
+                  Configure company timings, GPS office geofence, departments, designations, quotas, and holidays
+                </p>
+              </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-bold text-[#11221A]">{adminName}</span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B4332] hover:bg-[#133124] text-white font-bold px-3.5 py-1.5 text-xs transition cursor-pointer"
-            >
-              <FiLogOut size={14} />
-              <span>Logout</span>
-            </button>
-          </div>
+              <OrgSettingsCard />
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <OrgListManagerCard
+                  fieldKey="departments"
+                  title="Departments"
+                  subtitle="Add or remove company departments."
+                  placeholder="e.g. Engineering, HR, Operations"
+                  initialItems={["Engineering", "Human Resources"]}
+                />
+
+                <OrgListManagerCard
+                  fieldKey="designations"
+                  title="Designations"
+                  subtitle="Manage job titles across the organization."
+                  placeholder="e.g. Software Engineer, HR Lead"
+                  initialItems={["Software Engineer", "HR Specialist"]}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <LeaveQuotasCard />
+
+                <OrgListManagerCard
+                  fieldKey="holidays"
+                  title="Public Holidays"
+                  subtitle="Add dated company or public holidays."
+                  placeholder="e.g. Independence Day"
+                  isHolidayList
+                />
+              </div>
+            </div>
+          )}
+
+          {activeTab === "access" && (
+            <div className="space-y-6 animate-fade-up">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-xl bg-[#E6F0EB] text-[#1B4332] flex items-center justify-center">
+                    <FiShield size={19} />
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-[#11221A]">
+                    Users &amp; Access Control
+                  </h2>
+                </div>
+                <p className="text-xs sm:text-sm font-medium text-[#526059] mt-1">
+                  Provision HR specialist logins, activate/deactivate accounts, and send password resets
+                </p>
+              </div>
+
+              <UserAccessCard />
+            </div>
+          )}
+
+          {activeTab === "directory" && <EmployeeDirectoryCard canEdit={false} />}
+
+          {activeTab === "attendance" && (
+            <div className="space-y-6 animate-fade-up">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-xl bg-[#E6F0EB] text-[#1B4332] flex items-center justify-center">
+                    <FiClock size={19} />
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-[#11221A]">
+                    Attendance Board &amp; Corrections
+                  </h2>
+                </div>
+                <p className="text-xs sm:text-sm font-medium text-[#526059] mt-1">
+                  Monitor company-wide daily check-ins and inspect attendance correction logs (view only)
+                </p>
+              </div>
+
+              <AttendanceBoardCard />
+              <AttendanceCorrectionsCard mode="admin" userProfile={userProfile} />
+            </div>
+          )}
+
+          {activeTab === "profile" && (
+            <div className="space-y-6 animate-fade-up">
+              <div className="rounded-3xl bg-[#FFFDF9] border border-[#DFD7CA] p-6 shadow-xs flex items-center gap-4">
+                <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#1B4332] to-[#2D6A4F] text-white flex items-center justify-center font-extrabold text-lg">
+                  {(userProfile?.name || "A")[0].toUpperCase()}
+                </div>
+                <div>
+                  <h2 className="text-xl font-extrabold text-[#11221A]">
+                    {userProfile?.name || "System Administrator"}
+                  </h2>
+                  <p className="text-xs font-semibold text-[#526059]">
+                    {userProfile?.email || "—"} • {companyName} (ADMIN)
+                  </p>
+                </div>
+              </div>
+
+              <ChangePasswordCard onChanged={refreshProfile} />
+            </div>
+          )}
         </div>
-
-        <RoleWelcomeCard
-          badge="Admin Role"
-          title="Organization Setup — Admin"
-          description="Configure company rules, departments, designations, leave quotas, and holidays."
-        />
-
-        {activeTab === "overview" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <button
-              type="button"
-              onClick={() => setActiveTab("org")}
-              className="text-left rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] hover:border-[#1B4332] p-5 shadow-sm transition cursor-pointer"
-            >
-              <p className="text-xs font-extrabold uppercase text-[#526059]">
-                M2 Config
-              </p>
-              <p className="text-lg font-extrabold text-[#11221A] mt-1">
-                Organization Setup &amp; Quotas
-              </p>
-              <p className="text-xs font-medium text-[#526059] mt-1">
-                Edit company rules, departments, designations, quotas &amp; holidays.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("directory")}
-              className="text-left rounded-2xl bg-[#FFFDF9] border border-[#DFD7CA] hover:border-[#1B4332] p-5 shadow-sm transition cursor-pointer"
-            >
-              <p className="text-xs font-extrabold uppercase text-[#526059]">
-                M3 Directory
-              </p>
-              <p className="text-lg font-extrabold text-[#11221A] mt-1">
-                Employee Directory
-              </p>
-              <p className="text-xs font-medium text-[#526059] mt-1">
-                View and manage employee profiles, roles, and active status.
-              </p>
-            </button>
-          </div>
-        )}
-
-        {activeTab === "org" && (
-          <div className="space-y-6">
-            <OrgSettingsCard />
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <OrgListManagerCard
-                fieldKey="departments"
-                title="Departments"
-                subtitle="Add or remove company departments."
-                placeholder="e.g. Engineering, HR, Operations"
-                initialItems={["Engineering", "Human Resources"]}
-              />
-
-              <OrgListManagerCard
-                fieldKey="designations"
-                title="Designations"
-                subtitle="Manage job titles across the organization."
-                placeholder="e.g. Software Engineer, HR Lead"
-                initialItems={["Software Engineer", "HR Officer"]}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <LeaveQuotasCard />
-
-              <OrgListManagerCard
-                fieldKey="holidays"
-                title="Public Holidays"
-                subtitle="Add company or public holidays."
-                placeholder="e.g. Aug 14 - Independence Day"
-                initialItems={["Aug 14 - Independence Day"]}
-              />
-            </div>
-          </div>
-        )}
-
-        {activeTab === "directory" && <EmployeeDirectoryCard canEdit />}
-      </div>
-    </div>
+      </DashboardShell>
+    </ProtectedRoute>
   );
 }
